@@ -1,0 +1,82 @@
+# Part 2 · Product activation
+
+© 2026 Deepak Kothule · [www.kothule.com](https://www.kothule.com)
+
+**My answer**
+
+- The first conversation is about what "pre-accident" means to this agency. LENS can detect conditions that precede crashes, such as a stalled car in a live lane or a wrong-way driver. It cannot predict a crash, and leadership should hear that before go-live.
+- The questions below are tagged by what they inform. Some set requirements, some force architecture decisions (CJIS hosting, edge vs. cloud, CAD mode) and some expose risk (jurisdiction on state routes, union concerns, the CAD upgrade cycle).
+- The first live shift carries the highest risk. It is the first time a wrong alert can move an officer. Feed onboarding is more likely to slip, but shadow mode contains it. I would bring the customer into five integration sessions and three rehearsals before that shift.
+- "Ready to go live" means measured coverage, miss rate, lead time and workload on one camera group, signed off by the dispatch supervisor and the LENS release owner, with 24/7 support and a written rollback trigger.
+
+**Working assumptions.** The regional center serves the city 24/7. Operators sign in individually to the [LENS Console](system-design.md#review-and-handoff). Agency staff assign units in on-premises computer-aided dispatch (CAD). Start with [human approval](system-design.md#review-and-handoff) and verify each integration on the installed release.
+
+I would start with the last live-lane stop. When did the first report arrive, when was a unit assigned and would earlier video have changed the outcome?
+
+## 1. What questions would you ask the client, and why? Organize so it's clear which requirements, architectural decisions, or risk each one informs.
+
+Each question below is tagged by the requirement, architecture decision or risk it informs. The first one sets the rest.
+
+### First question: what does "pre-accident" mean here?
+
+The agency's goal is to dispatch officers before an accident occurs. LENS can detect conditions that often come before a crash. It cannot predict one. I would agree on the target conditions with leadership and dispatch in the first meeting, because that list drives the models, the cameras that matter and the success measure.
+
+| Condition | Signal | Notes |
+| --- | --- | --- |
+| Stalled or stopped vehicle in a live lane | Camera | The strongest case. Secondary crashes behind a stopped car are common and preventable. |
+| Debris or a pedestrian on the roadway | Camera | Needs a shorter review deadline. |
+| Wrong-way driver | Camera, possibly radar | Highest urgency. Usually state patrol territory, so routing matters. |
+| Sudden queue on a high-speed road | Loop and radar speeds, confirmed by camera | Classic back-of-queue risk. Sensors see it first. |
+| Ice, flooding or low visibility | Weather feed, camera | Usually a public works or DOT response, not a police dispatch. |
+
+The roadway sensors belong here as a corroborating signal. A speed drop on a DOT loop can raise an alert's priority or point an operator at a camera. Because the portal's reliability is unknown, an alert never waits on it.
+
+### Questions by what they inform
+
+R is a requirement, A is an architecture decision and K is a risk.
+
+| Who I would ask | Question | Informs | Why it matters |
+| --- | --- | --- | --- |
+| Leadership and dispatch | Which pre-accident conditions matter most, and what miss rate and interruption volume are acceptable? | R, K | Sets models, thresholds and the go-live bar. Resets expectations if leadership expects prediction. |
+| Dispatch supervisors | How many of the 30 operators work each shift? Who covers each road and overdue responses? | R | Sizes the queue, names a backup, sets deadlines. |
+| Regional center manager | Which other agencies share the center and the CAD instance? Who dispatches on state routes? | A, K | DOT cameras often watch state routes, which may be state patrol jurisdiction. Drives tenancy, routing and the shared-CAD identity rules in Part 4. |
+| Officers, operators and union | What creates busywork or surveillance concerns? | R, K | Compare equivalent tasks, allow disputes, exclude personal identification and officer scoring. |
+| City attorney or council staff | Does a surveillance-technology ordinance or council approval apply? Is a public use policy required? | K | Can block go-live regardless of technical readiness. |
+| CAD vendor and administrator | Can this release search by location and time, attach evidence, prevent duplicate responses and authenticate status updates? When is the next upgrade? | A, K | Chooses standalone, read-only or bidirectional mode. An upgrade inside the pilot means starting standalone. |
+| Security and CJIS officer | Will LENS store or process CJI once alerts link to CAD incidents? | A | If yes, a CJIS-ready hosting region, the CJIS Security Addendum, fingerprint checks for LENS staff with access, MFA, FIPS 140-validated encryption and audit logging. |
+| City, state DOT and providers | Who permits each feed? What formats, timestamps, PTZ control and polling limits apply? | R, A | Inventory about 140 cameras, map gaps, choose edge or cloud per site, version lane calibration. |
+| Network owner and managed provider | How do fiber, cellular and microwave links perform at peak? Who can fix an outage after hours? | A, K | Process at the edge only where links are too weak. With minimal agency IT, any edge device must be remotely managed with a named owner. |
+| IT and identity administrators | Which identity provider do dispatchers use? Can they play evidence on their workstations? | R, A | SSO and MFA integration, playback, revocation, protected Slack and email links. |
+| Records and each party to the sharing agreement | Which data is restricted? Who authorizes use, holds and deletion? Does the agreement allow AI analysis and recording? | R, K | Approve access and retention for clips, buffers, copies and logs. |
+| Records system administrator and DOT | Can RMS reports verify outcomes? How reliable and how fast is the sensor portal? | R | Evaluation data and the corroborating sensor signal. |
+
+Before using real data, have security review the [FBI CJIS Security Policy, §§1.2–1.3](https://le.fbi.gov/file-repository/cjis_security_policy_v6-1_20260625.pdf#page=22) and local controls. The state is unspecified. Records staff must confirm applicable retention and sharing rules.
+
+## 2. Identify the one phase during deployment where you see highest risk? What example situations during integration and deployment would you pursue direct customer involvement, if any?
+
+**The first live shift carries the most risk.** Feed onboarding is the phase most likely to slip, with 140 mixed and undocumented cameras, but shadow mode contains that risk. The first live shift has the highest impact because it is the first time a wrong or late alert can move an officer. A dispatcher can act on a console alert even with CAD writes off.
+
+During integration I would bring the customer in for five working sessions.
+
+- Dispatchers who know the roads validate lane calibration and camera coverage on a map.
+- DOT and the camera providers walk the inventory with us, camera by camera.
+- The CAD vendor runs a sandbox session on the installed release.
+- The network provider surveys the rural cellular and microwave sites.
+- Leadership, dispatch and a union representative set alert thresholds together.
+
+Before the first live shift I would rehearse three cases with the customer.
+
+- **Dispatchers and vendor** insert a 911 call after an empty search. Verify one response. Hold uncertain writes and keep unmatched creation off unless CAD prevents duplicates.
+- **The supervisor** checks that B inherits A's confirmed hazard with response unknown. Change the lane after approval and verify the same alert awaits fresh review.
+- **IT and operations** freeze a rural feed, flood another with false alarms and disconnect CAD. Demonstrate warnings, isolation and normal 911 and radio fallback.
+
+## 3. How would you define "ready to go live" for this agency?
+
+| Decision | Evidence required |
+| --- | --- |
+| **Run silently** | Approve data use and agree on [targets](part-3.md#1-what-reliability-and-performance-metrics-would-you-establish-to-understand-the-health-of-the-system), sample size and follow-up. Measure live feeds without operator alerts. Keep snapshots silent pending separate acceptance. |
+| **Rehearse** | Use approved replay footage, test credentials, a separate queue and test recipients. Verify isolation, both review modes and the CAD safeguards: a 911 call between lookup and creation, a write whose reply is lost (reconcile before retrying), and an old status for incident 42 arriving after closure (update only the matching agency). |
+| **Go live** | The supervisor and LENS release owner approve one group before live exposure. Meet coverage, miss, detection, evidence, lead-time and workload limits. No net increase in handling time on comparable calls, measured against a baseline taken before go-live. No duplicates, wrong attachments or unauthorized disclosures. Every shift signs off on training. Two weeks of hypercare with named LENS support on every shift, 24/7 support after that, and a written rollback trigger. |
+| **Expand** | Both leads confirm [better assignment outcomes](system-design.md#12-rollout) on comparable shifts while retaining all limits. Extend inconclusive trials. |
+
+Either lead can pause a faulty source or destination. Restrict misrouted alerts, preserve valid reviews and reconcile uncertain writes. Resume after isolated replay and joint approval.
