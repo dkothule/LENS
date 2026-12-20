@@ -12,7 +12,7 @@
 
 **Pilot assumptions.** The dispatch center staffs the LENS queue with a dispatcher and a backup. The agency can synchronize camera clocks, check hazards independently of LENS, and share CAD times for the first report and unit assignment. Before testing, we agree on eligible cameras, hours, sample size, deadlines and limits. Targets below are proposals.
 
-**Why end to end.** Here is a failure that every component metric would call a success.
+**Why end to end.** Here is a failure that a detection metric alone would call a success.
 
 - **Second 4.** LENS detects a stopped car, inside its 5-second target.
 - **Second 15.** A passing unit reports the same car.
@@ -61,10 +61,10 @@ The path from camera to dispatcher has three stages, each timed on its own.
 | --- | --- |
 | **1. Detect**, 5 s | From the first stationary frame to detection, as the frame arrives, is sampled and goes through the detector and the dwell rule. Track frame age, dropped frames, dwell and inference wait. |
 | **2. Save**, 2 s | From detection to the alert being saved and the first clip ready. The alert appears in the queue as soon as it is saved, and more footage is added as it arrives. |
-| **3. Show**, 3 s | From the Console update to the location on screen and the first frame playing on a dispatcher's workstation. Human review and assignment are measured separately. |
-| **End to end**, 10 s | The sum of the three, from the first stationary frame to the video playing. The 95% target applies to this total. |
+| **3. Show**, 3 s | From the alert being saved and the first clip ready to the location on screen and the first frame playing on a dispatcher's workstation. This includes the update reaching the Console and the clip downloading. Human review and assignment are measured separately. |
+| **End to end**, 10 s | Measured directly from the first stationary frame to the video playing, not added up from the stages, so no gap or overlap between stages goes uncounted. The 95% target applies to this total. |
 
-Use [Prometheus and Grafana](system-design.md#11-observability-and-operations) to compare the median, p95 and p99 of each stage. Alerts with a missing timestamp are counted, not dropped, so gaps can't flatter the numbers. In the opening example, detection finished at second 4 and the clip was ready at second 6, so the 12 seconds before playback at second 18 are what to investigate: the alert reaching the Console, the clip downloading to the browser and the player starting. Human reaction time is not in those 12 seconds, because the clock stops when the dispatcher can play the video. Approval and delivery to each channel are measured separately.
+Use [Prometheus and Grafana](system-design.md#11-observability-and-operations) to compare the median, p95 and p99 of each stage. Alerts with a missing timestamp are counted, not dropped, so gaps can't flatter the numbers. In the opening example, detection finished at second 4 and the clip was ready at second 6, so the 12 seconds before playback at second 18 are what to investigate: the alert reaching the Console, the clip downloading to the browser and the player starting. Human reaction time is not in those 12 seconds, because the clock stops when the dispatcher can play the video. Approval and delivery are measured separately, from the dispatcher's approval to each destination acknowledging the notice.
 
 Camera clocks often drift. Where they can't be synchronized, measure from when LENS received the frame, not from the camera's timestamp. Snapshot cameras get their own targets, and urgent hazards get shorter deadlines.
 
@@ -75,7 +75,7 @@ Ranked by dispatch impact. The first five are the ones I would prioritize.
 | Risk | Immediate response | Lead |
 | --- | --- | --- |
 | Frozen feed | Page on lost coverage. Show the time of the last good frame, and drop stale frames rather than analyze them. | Ingest and feed owner |
-| Camera panned, tilted or zoomed | Detect the view change through the PTZ position API or by comparing against a reference frame. Suspend detection on that camera, show "calibration invalid" as lost coverage and resume automatically at the calibrated preset. | Ingest and feed owner |
+| Camera panned, tilted or zoomed | Detect the view change through the PTZ position API or by comparing against a reference frame. Suspend detection on that camera, show "calibration invalid" as lost coverage and resume automatically at the calibrated preset, unless a lead has paused it. | Ingest and feed owner |
 | False-alarm flood | Return the faulty source to shadow mode. Show reduced coverage, retain open reviews and roll back a bad model or calibration. | Dispatch and detection |
 | Lost CAD reply or failed delivery | Pause only that destination. Hide anything sent to the wrong agency, check CAD for any write that got no reply, and confirm the approval still holds before retrying. | Integration and dispatch |
 | Unanswered urgent alert | Keep the original deadline across confirmation and shift change. Flag the same item for the backup until the agency records its decision. | Dispatch |
@@ -91,7 +91,7 @@ Ranked by dispatch impact. The first five are the ones I would prioritize.
 - **Traces.** OpenTelemetry follows each alert from frame to playback, as described in [section 2](#2-how-would-you-measure-end-to-end-performance-from-camera-feed-ingestion-through-detection-alert-delivery-and-operator-visibility).
 - **Metrics.** Prometheus collects frame age, dropped frames, batch wait, inference duration, consumer lag per topic, the oldest unsent task and time to playable evidence. Labels carry the tenant and an opaque camera ID, never event IDs, which would multiply the number of metric series and could leak case details.
 - **Dashboards.** Grafana compares stage latency and coverage by release, so a regression shows up against the release that caused it.
-- **Paging.** Lost coverage, stale queues and uncertain CAD writes page. Everything else is a ticket.
+- **Paging.** The [service-health measures](#1-what-reliability-and-performance-metrics-would-you-establish-to-understand-the-health-of-the-system) page: lost coverage, latency over budget, consumer lag, Console failures and uncertain CAD writes. A wrong alert reaching officers is a Sev 1 incident. Everything else is a ticket.
 
 **Incident response.** Start with one 24/7 rotation. The incident lead alerts dispatch, involves security for suspected exposure and tracks how long it took to detect, notify and recover. Dispatch keeps working on normal 911 and radio procedures meanwhile. Require isolated replay and [joint approval](part-2.md#3-how-would-you-define-ready-to-go-live-for-this-agency) before resuming. Assign follow-up work with deadlines.
 
@@ -110,9 +110,9 @@ Coverage loss has two causes, and only one should gate releases.
 - **LENS-caused loss** (ingest, inference, platform) draws down the error budget. I would hold LENS to a tighter internal target, 99.5%, than the 99% coverage promised to the agency, so camera and network outages still fit inside that promise. At 99.5%, a camera scheduled around the clock has a [28-day error budget](https://sre.google/workbook/error-budget-policy/) of about **200 minutes**, which is 0.5% of 28 days, or about 7 minutes a day on average. The other 0.5% is left for camera and network outages. If a release burns the budget fast, pause its rollout. Once the budget is gone, only recovery and security fixes ship on that part of the system.
 - **Source-caused loss** (camera, DOT network, cellular link) is reported and escalated to the owner, but freezing releases would not bring a DOT camera back. Rural cellular sites get their own, lower target, agreed per feed class before launch.
 
-Features elsewhere keep shipping, but the [rollout's safety stops](system-design.md#12-rollout) always win.
+Features elsewhere keep shipping, but safety stops always win. A model that fails its quality gate, an alert reaching the wrong agency, a duplicate CAD incident or an unauthorized disclosure halts that [rollout](system-design.md#12-rollout) until it is fixed.
 
-The platform decisions make the same trade. Managed services (EKS, MSK, RDS) keep the team on product work instead of running clusters. Edge processing goes only where links force it, because every edge site adds operations work. Capacity is one spare GPU worker in one region, not a second region, until a measured need appears.
+The platform decisions make the same trade. Managed services (EKS, MSK, RDS) keep the team on product work instead of running clusters. Edge processing goes only where links force it, because every edge site adds operations work. Capacity is one spare GPU worker in one active region. A second region holds only backup copies for disaster recovery, until a measured need justifies running there.
 
 ### Where does it run?
 

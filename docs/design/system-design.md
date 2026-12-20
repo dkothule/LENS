@@ -214,7 +214,7 @@ Each alert carries `tenant_id`, `event_id`, `revision`, `hazard_type`, `confiden
 
 **Confidence and priority are separate.** Confidence is how sure LENS is. The tracker combines the detector's score with dwell, consistency across frames and image quality, and the Console shows it as high, medium or low. Priority is how bad the hazard is. Agency policy sets it from the hazard type, the lane and the road speed, and corroborating sensor data can raise it. Each priority has a review deadline, and a critical alert is pinned with a sound and goes to the backup if nobody picks it up in time. A high-priority alert with low confidence goes to the top of the queue for a quick human check, never out automatically.
 
-**Figure 3 · Alert lifecycle (supplementary state diagram).** When notices can go out, and what sends an alert back to review. `OPEN` means notices went out automatically.
+**Figure 3 · Alert lifecycle (supplementary state diagram).** When notices can go out, and what sends an alert back to review. `OPEN` means notices were released automatically. Each destination still confirms its own delivery.
 
 ```mermaid
 ---
@@ -295,7 +295,7 @@ Cost is tracked per covered camera-hour. Under load, reporting and evaluation pa
 
 - **Tracing.** OpenTelemetry follows each alert from frame to playback, through gRPC calls and Kafka headers.
 - **Metrics.** Prometheus tracks frame age, dropped frames, inference time, consumer lag and time to playable video. Grafana compares them by stage and release.
-- **Paging.** Lost coverage, stale queues and uncertain CAD writes page the on-call rotation. Ownership grows from one rotation to tiered support as agencies are added ([Part 3](part-3.md#4-how-would-you-approach-observability-incident-response-and-operational-ownership-as-the-system-grows)).
+- **Paging.** The service-health measures in Part 3 page the on-call rotation: lost coverage, latency over budget, consumer lag, Console failures and uncertain CAD writes. A wrong alert reaching officers is a Sev 1 incident. Ownership grows from one rotation to tiered support as agencies are added ([Part 3](part-3.md#4-how-would-you-approach-observability-incident-response-and-operational-ownership-as-the-system-grows)).
 
 ## 12. Rollout
 
@@ -305,7 +305,19 @@ Cost is tracked per covered camera-hour. Under load, reporting and evaluation pa
 | Next · 3-10 agencies | Ingest and CAD adapters where they differ. Automated calibration and evaluation. | Operations onboards cameras without an ML engineer. |
 | Later | Rust for the frame loop if profiling shows it dominates. A LangGraph report assistant if an agency approves it. | Each change improves latency, cost or workload on the same replay. |
 
-Each agency goes live in four steps: shadow mode on live feeds, an isolated rehearsal, one live camera group signed off by the dispatch supervisor and the LENS release owner, then expansion. Go-live criteria are in [Part 2](part-2.md#3-how-would-you-define-ready-to-go-live-for-this-agency). Either lead can pause a faulty camera or destination at any time.
+Each agency goes live in four steps: shadow mode on live feeds, an isolated rehearsal, one live camera group signed off by the dispatch supervisor and the LENS release owner, then expansion. Go-live criteria are in [Part 2](part-2.md#3-how-would-you-define-ready-to-go-live-for-this-agency). Either lead can pause a faulty camera or destination at any time. A model that fails its quality gate, an alert reaching the wrong agency, a duplicate CAD incident or an unauthorized disclosure stops the rollout until it is fixed.
+
+### Engineering organization
+
+I would grow the team around whatever starts slowing delivery. With one agency, engineers stay close to dispatchers, onboarding and production incidents. As agencies are added, onboarding becomes repeatable and service ownership becomes clearer.
+
+| Stage | Engineering priorities | Team and ownership | Signal to change |
+| --- | --- | --- | --- |
+| Now · 1-2 agencies | Baselines, a hardened alert path, measured detection quality and lessons from live shifts. | One team with named owners for ingest, detection, the event core and integrations. One shared 24/7 rotation. Engineers join onboarding and incident reviews. | Onboarding or support work delays product work. |
+| Next · 3-10 agencies | Repeatable onboarding: automated calibration checks, deployment, evaluation and rollback, with adapters only where integrations differ. | Dedicated owners for deployment and integrations. A network operations center takes feed and network issues first. Engineering keeps product reliability and complex incidents. | Teams queue behind the same services, or the shared rotation lacks the context to resolve incidents quickly. |
+| Later · beyond 10 agencies | Platform reuse, tenant isolation, capacity and cost per covered camera-hour. | Teams own detection, the platform and agency integrations end to end, each with its own roadmap, SLOs and on-call. | Ownership is revisited as load, customer needs and delivery bottlenecks change. |
+
+The agency counts are planning assumptions. Onboarding time, engineering hours spent on support, incident frequency, delivery lead time and cost per covered camera-hour decide when the team changes. One roadmap covers reliability, customer outcomes and delivery, and every incident or difficult onboarding ends with a decision on what to fix, automate or simplify before the next agency.
 
 ## 13. Risks
 
@@ -331,7 +343,7 @@ Each agency goes live in four steps: shadow mode on live feeds, an isolated rehe
 
 | Term | Meaning |
 | --- | --- |
-| Alert | One hazard on one camera, revised as facts change. Resource names call it an event. |
+| Alert | One hazard episode for one owning agency, supported by one or more camera observations and revised as facts change. Resource names call it an event. |
 | CAD | Computer-aided dispatch, the agency's system for incidents and unit assignment |
 | CJIS, CJI | FBI Criminal Justice Information Services policy, and the data it protects |
 | Confidence | How sure LENS is that a hazard is real, calibrated per camera |

@@ -13,7 +13,7 @@ Dispatchers use the [LENS Console](docs/design/system-design.md#review-and-hando
 | [3 · Reliability, performance, and operational excellence](docs/design/part-3.md) | How do we measure time saved and detect lost coverage? |
 | [4 · Namespace schema](docs/design/part-4.md) | How do a state, county and city identify and share resources? |
 
-## [System design](docs/design/system-design.md)
+## [System Design](docs/design/system-design.md)
 
 | Question | Where to look |
 | --- | --- |
@@ -26,18 +26,19 @@ Dispatchers use the [LENS Console](docs/design/system-design.md#review-and-hando
 | How is it secured, sized and operated? | [Security](docs/design/system-design.md#9-security-and-compliance), [capacity](docs/design/system-design.md#10-reliability-capacity-and-cost) and [operations](docs/design/system-design.md#11-observability-and-operations) |
 | What gets built first, and what could go wrong? | [Rollout](docs/design/system-design.md#12-rollout), [risks](docs/design/system-design.md#13-risks) and [open questions](docs/design/system-design.md#14-open-questions) |
 
-## AI disclosure
+## AI Disclosure
 
-The design, the answers and the decisions in them are mine. I used AI assistants to review and edit the writing.
+**The design, the answers and the decisions in them are mine.** I used AI assistants to research the domain, brainstorm ideas, review and edit the writing.
 
-For review I ran the Elephant-Goldfish Model (EGM), a multi-agent plugin whose reviewers read the documents with no shared context. Each round ran seven reviewers through stages 5 to 8, covering zoom-out, comprehension, design, structure and style, then a scope check that cut suggestions a reader would not need. I decided which findings to accept, and kept some edge cases as open questions rather than adding them to the design. The reports are in [docs/reviews](docs/reviews/).
+For review I ran the [Elephant-Goldfish Model (EGM)](https://egm.dev) by Google, a multi-agent plugin whose reviewers read the documents with no shared context. Each round ran seven reviewers through stages 5 to 8, covering zoom-out, comprehension, design, structure and style, then a scope check that cut suggestions a reader would not need. I decided which findings to accept, and kept some edge cases as open questions rather than adding them to the design. The reports are in [docs/reviews](docs/reviews/).
 
 | Round | Reports | Result | What I changed |
 | --- | --- | --- | --- |
-| 1 | [2026-12-19-round-1](docs/reviews/2026-12-19-round-1/) | No blockers, 12 major | Resolved all twelve, listed below. |
+| 1 | [2026-12-19-round-1](docs/reviews/2026-12-19-round-1/) | No blockers, 12 major | Resolved all twelve. The main changes are below. |
 | 2 | [2026-12-19-round-2](docs/reviews/2026-12-19-round-2/) | No blockers, 8 major, 2 editorial | Redrew the figures in C4 and reduced the containers to the parts that deploy separately. Its replay finding is fixed in round 4. |
 | 3 | [2026-12-19-round-3](docs/reviews/2026-12-19-round-3/) | No blockers, 8 major, 3 minor | Drew the playback path and Console updates through the core, isolated each delivery connector, and aligned the rural coverage target and retention rule. |
 | 4 | [2026-12-19-round-4](docs/reviews/2026-12-19-round-4/) | No blockers, 7 major, 3 minor | Corrected the replay claim, so a new detector runs in shadow mode. Compacted Figures 2 and 3 and fixed edge wording and cross-agency visibility. |
+| 5 | [2026-12-20-round-5](docs/reviews/2026-12-20-round-5/) | No blockers, 6 major, 9 minor | Timed handling time in rehearsal as go-live evidence, measured end-to-end latency directly with shared stage boundaries, set one paging rule with named safety stops, gave partners a tenant that owns no records, defined an alert as one hazard episode per agency, clarified that the second region holds only backups, and added an engineering organization plan to the rollout. |
 
 Round 1 findings and my changes.
 
@@ -48,7 +49,7 @@ Round 1 findings and my changes.
 | Components had different names in each figure and in Part 1 | One set of five names everywhere, and the Console's review path is drawn. |
 | Banning IDs from telemetry blocked per-camera coverage metrics | Labels carry the tenant and an opaque camera ID, never event IDs, CAD numbers or caller details. |
 | Kafka keys were described two ways, and quotas were tied to message keys | Keys are tenant plus camera or alert. The quota claim is gone. |
-| LENS seemed to write to CAD while rejecting CAD writes | LENS writes to CAD only where the installed release supports it and prevents a second response. |
+| LENS seemed to write to CAD while rejecting CAD writes | LENS creates CAD alerts only where the installed release prevents a second response, and otherwise attaches evidence to a matched incident. |
 | Part 3 listed failures without a priority | The table is ranked by dispatch impact, with the five headline failures first. |
 | Part 4 never showed what a grant names | One grant example, with tenants, resource, permissions and expiry. |
 | Small wording problems in the design | Fixed a repeated phrase, "verified alert", the FIPS glossary entry, a past-tense claim and "agency ID" vs "tenant ID". |

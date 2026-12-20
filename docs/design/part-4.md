@@ -83,7 +83,7 @@ I would extend through data, not format. Each change below adds a tenant, source
 | Naming format change | Resolve both formats to one identity. Write one canonical form and track use of old names before retiring them. |
 | Two agencies watch the same camera | Each creates its own event, so each keeps its own queue and review. Both events reference the same source, so each queue can show "also seen by Pine County" where a grant allows it, without sharing ownership. |
 | Manufacturing or construction | A plant or contractor registers as a tenant, such as `org/acme/plants/fresno` or `org/buildco/sites/bayview`. Zones, sources and events use the same canonical format, storage layout and isolation. Events carry `domain: manufacturing` or `domain: construction`. |
-| Federal or non-government partners (tow, utilities, transit) | Grant-only principals with scoped, expiring access to specific alerts. They own no records, so they need no tenant. |
+| Federal or non-government partners (tow, utilities, transit) | They sign in under a partner tenant that owns no records and holds only the scoped, expiring grants it receives for specific alerts. |
 | Expansion to another state or data residency rules | Region is a placement attribute stored in the registry, not part of the name. Moving data does not rename it. |
 
 The registry starts as tables in the [event core](system-design.md#6-architecture), not as a separate service.
