@@ -6,8 +6,8 @@
 
 - I would judge the architecture by one outcome. The same dispatch team covers more roads and sends help sooner, even when nobody calls 911.
 - Five components carry that outcome, joined by Kafka topics. They are the camera workers, the hazard tracker, the event and evidence core, the LENS Console and the delivery connectors. The agency's CAD stays the system of record for incidents and dispatch.
-- In my first 30 days I would trace real alerts end to end, with dispatchers and with on-call, before changing anything. I would preserve working camera connectors and human approval, and simplify recovery to a per-camera switch back to shadow mode.
-- Expansion stays cheap when a new agency is data, a new source is an adapter and a new hazard is a model plus policy. The pipeline is event-driven, with Kafka as the backbone so a new rule can be tested on replay. Anything beyond one cluster and three topics waits for a measured need.
+- In my first 30 days I would trace real alerts end to end, with dispatchers and with on-call, before changing anything. I would keep the camera connections that already work and keep a dispatcher approving alerts. If one camera misbehaves, one switch returns just that camera to shadow mode, where it keeps detecting but alerts no one.
+- Expansion stays cheap when a new agency is data, a new source is an adapter and a new hazard is a model plus policy. The pipeline is event-driven, with Kafka as the backbone so a new rule can be tested on replay.
 
 **Working assumptions.** Dispatchers and a backup use the LENS Console to review one shared queue per coverage area. The agency's computer-aided dispatch system (CAD) owns incidents, assignments and closure. The installed interfaces, staffing, costs and failure rates need verification. Much of my picture of the current system is inferred from the public [CHP pilot demo by Captain Andrew Gregg](https://youtu.be/KrY2NVJ2eno?t=60).
 
@@ -22,10 +22,10 @@ I am joining a system that already runs in production, so my first job is to lea
 | 1. Camera workers | Connect approved streams or snapshots on site or in the cloud. A Python worker prepares frames with OpenCV and runs the detector with TensorRT. Track the last fresh frame analyzed, because a connected camera can still be frozen. Compare TensorRT with the PyTorch baseline on eligible GPUs. |
 | 2. [Hazard tracker](system-design.md#alert-path) | Reads detections from Kafka, keyed by tenant and camera. It follows each camera's vehicles against calibrated lanes and decides when a stop is a hazard. Track state lives here, so GPU workers stay stateless. |
 | 3. [Event and evidence core](system-design.md#6-architecture) | The core accepts observations from the tracker over gRPC, combines them into one alert and publishes versioned updates. Check permissions and the current version before saving a decision. |
-| 4. [LENS Console](system-design.md#review-and-handoff) | Dispatchers see urgent alerts first, check the location and video, then confirm, reject or reclassify the hazard. Unfinished reviews and pending responses stay visible across shifts. |
+| 4. [LENS Console](system-design.md#review-and-handoff) | Dispatchers see the highest-priority alerts first, with a confidence band, check the location and video, then confirm, reject or reclassify the hazard. Unfinished reviews and pending responses stay visible across shifts. |
 | 5. [Delivery connectors](system-design.md#6-architecture) | Modules in the core service. Connectors read approved deliveries from Kafka, one consumer group per destination, each with its own retries. CAD can receive alerts or attachments. Slack and email link to the alert in the console. |
 
-Start with [human approval](system-design.md#review-and-handoff). Agencies can automate notifications for tested hazards and cameras with enough confidence, fresh evidence and reliable location. Only agency staff dispatch units.
+Start with [human approval](system-design.md#review-and-handoff), then earn autonomy. When shadow data shows a hazard type and camera group meeting the agreed limits, the agency can switch it to `selective`. LENS then sends notices without waiting for review, including a CAD alert where the vendor prevents duplicates, as long as confidence is high, evidence is fresh and the location is reliable. Anything uncertain still goes to a dispatcher. Only agency staff dispatch units.
 
 ### System boundaries
 
@@ -58,7 +58,7 @@ I would sit with dispatchers through a shift change and trace a useful alert, a 
 
 | Assumption | How I would test it |
 | --- | --- |
-| Quiet roads are covered. | Compare scheduled coverage with fresh analysis. Independently sample roads and time windows. |
+| No alerts means no hazards. | Compare the minutes each camera should have been analyzed with the minutes it was. Then review footage from randomly chosen roads and times, not only alerted ones, to find stops LENS missed. |
 | LENS buys time. | Compare playable evidence with the first independent report. Measure assignment from hazard onset and [extra work](part-3.md#1-what-reliability-and-performance-metrics-would-you-establish-to-understand-the-health-of-the-system) when nobody reports it. |
 | One alert survives a handoff. | A confirms and signs out before assigning help. B should see "Response unknown" and the original deadline. |
 | CAD saves work. | Insert a 911 call between lookup and creation. Require one response and no added handling time on equivalent calls. Disable creation if the vendor cannot prevent duplicates. |

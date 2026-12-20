@@ -37,7 +37,7 @@ R is a requirement, A is an architecture decision and K is a risk.
 
 | Who I would ask | Question | Informs | Why it matters |
 | --- | --- | --- | --- |
-| Leadership and dispatch | Which pre-accident conditions matter most, and what miss rate and interruption volume are acceptable? | R, K | Sets models, thresholds and the go-live bar. Resets expectations if leadership expects prediction. |
+| Leadership and dispatch | Which pre-accident conditions matter most, in what priority order, and what miss rate and interruption volume are acceptable? | R, K | Sets models, priorities, thresholds and the go-live bar. Resets expectations if leadership expects prediction. |
 | Dispatch supervisors | How many of the 30 operators work each shift? Who covers each road and overdue responses? | R | Sizes the queue, names a backup, sets deadlines. |
 | Regional center manager | Which other agencies share the center and the CAD instance? Who dispatches on state routes? | A, K | DOT cameras often watch state routes, which may be state patrol jurisdiction. Drives tenancy, routing and the shared-CAD identity rules in Part 4. |
 | Officers, operators and union | What creates busywork or surveillance concerns? | R, K | Compare equivalent tasks, allow disputes, exclude personal identification and officer scoring. |

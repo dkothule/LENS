@@ -37,7 +37,7 @@ I would set metrics in three layers, because each has a different audience. Serv
 | No prior report | Count warranted interventions before an independent report. Separate late reports from cases with none during follow-up. Measure extra operator minutes per staffed hour for unreported stops. |
 | Assignment | Compare similar roads, staffing and shifts. Require a lower median from onset to CAD assignment among assigned stops. Of **all warranted stops**, improve the share assigned by deadline or sustain 100%, with no increase in the unassigned share at fixed follow-up. |
 | Field outcome | Where available, measure time from onset to officer arrival and verified clearance separately. |
-| Workload | Compare equivalent reported calls by CAD mode. Include opening LENS, approval and re-entry. An increase in handling time fails the launch criterion. Track false interruptions per staffed hour, overdue responses, duplicate actions and incorrect links. |
+| Workload | Compare equivalent reported calls by CAD mode. Include opening LENS, approval and re-entry. An increase in handling time fails the launch criterion. Track false interruptions per staffed hour, review deadlines missed by priority, overdue responses, duplicate actions and incorrect links. |
 
 **Miss rate (model quality).** Sample road and time windows independently of alerts. Verify onset with surrounding footage or live observers. Count each stop starting in a window once across cameras. Divide misses by all verified stops under each [configured policy](system-design.md#review-and-handoff), including those without alerts. Report uncertainty by shift, weather and model. Extend the trial if unseen hazards could reverse a decision.
 

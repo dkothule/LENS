@@ -51,6 +51,7 @@ LENS Detect watches those feeds, detects hazards and shows a dispatcher the loca
 - Agency staff decide whether to dispatch. CAD owns incidents, assignments and closure.
 - Full CAD integration (search, alert creation, attachments, status callbacks) is verified per installed release. Until then, LENS runs standalone or read-only.
 - The pilot can align clocks and observe hazards independently, so misses and lead time can be measured.
+- Detector scores can be calibrated into confidence bands per camera, using footage labeled during shadow mode. Priority comes from agency policy, not from the model.
 - Targets, costs and sizing here are planning estimates to replace with measured data.
 - Much of the current-system picture is inferred from the public [CHP pilot demo by Captain Andrew Gregg](https://youtu.be/KrY2NVJ2eno?t=60).
 
@@ -200,16 +201,18 @@ Most of the first five seconds is the dwell rule, not compute. Decoding and infe
 
 ### Review and handoff
 
-Every alert appears in the shared queue at once, most urgent first. Each agency picks one of two review modes.
+Every alert appears in the shared queue at once, sorted by priority and then by time left before its review deadline. Each agency picks one of two review modes.
 
 | Mode | Outbound notices to CAD, Slack and email |
 | --- | --- |
 | `review_all` (default) | Only after a dispatcher confirms. |
-| `selective` | Automatic for hazards and camera groups the agency has tested in shadow mode. Anything uncertain goes to review. |
+| `selective` | Automatic for high-confidence alerts on hazards and camera groups the agency has tested in shadow mode. Anything uncertain goes to review. |
 
 Approval is tied to the facts the dispatcher saw. If the lane or risk changes before a notice is sent, the notice waits for fresh approval on the same alert. A clearer clip does not.
 
-Each alert carries `tenant_id`, `event_id`, `revision`, `review_version`, `policy_version` and `response_status`. Every edit advances the revision. Approval binds to the review version, which changes only on a material change. The first valid decision wins, and other reviewers see it.
+Each alert carries `tenant_id`, `event_id`, `revision`, `hazard_type`, `confidence`, `priority`, `review_deadline`, `review_version`, `policy_version` and `response_status`. Every edit advances the revision. Approval binds to the review version, which changes only on a material change. The first valid decision wins, and other reviewers see it.
+
+**Confidence and priority are separate.** Confidence is how sure LENS is. The tracker combines the detector's score with dwell, consistency across frames and image quality, and the Console shows it as high, medium or low. Priority is how bad the hazard is. Agency policy sets it from the hazard type, the lane and the road speed, and corroborating sensor data can raise it. Each priority has a review deadline, and a critical alert is pinned with a sound and goes to the backup if nobody picks it up in time. A high-priority alert with low confidence goes to the top of the queue for a quick human check, never out automatically.
 
 **Figure 3 · Alert lifecycle (supplementary state diagram).** When notices can go out, and what sends an alert back to review. `OPEN` means notices went out automatically.
 
@@ -323,9 +326,11 @@ Each agency goes live in four steps: shadow mode on live feeds, an isolated rehe
 | Alert | One hazard on one camera, revised as facts change. Resource names call it an event. |
 | CAD | Computer-aided dispatch, the agency's system for incidents and unit assignment |
 | CJIS, CJI | FBI Criminal Justice Information Services policy, and the data it protects |
+| Confidence | How sure LENS is that a hazard is real, calibrated per camera |
 | DOT | Department of Transportation, which owns most highway cameras and sensors |
 | Dwell rule | How long a vehicle must stay stopped before it counts as a hazard |
 | Identity provider | The system that signs people in for an organization, such as Microsoft Entra ID or Okta |
 | Outbox | A table written in the same transaction as the alert, then published to Kafka |
+| Priority | How urgent a hazard is, set by agency policy, with a review deadline per level |
 | PTZ | Pan, tilt, zoom, a camera an operator can move |
 | Shadow mode | Running detection on live feeds without alerting anyone |
