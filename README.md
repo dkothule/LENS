@@ -30,9 +30,16 @@ Dispatchers use the [LENS Console](docs/design/system-design.md#review-and-hando
 
 The design, the answers and the decisions in them are mine. I used AI assistants to review and edit the writing.
 
-For review I ran the Elephant-Goldfish Model (EGM), a multi-agent plugin whose reviewers read the documents with no shared context. Seven reviewers covered the design and all four parts in stages 5 to 8: zoom-out, comprehension, design, structure and style, then a scope check that cut suggestions a reader would not need. Earlier drafts went through review rounds of their own. I decided which findings to accept. The reports are in [docs/reviews](docs/reviews/).
+For review I ran the Elephant-Goldfish Model (EGM), a multi-agent plugin whose reviewers read the documents with no shared context. Each round ran seven reviewers through stages 5 to 8, covering zoom-out, comprehension, design, structure and style, then a scope check that cut suggestions a reader would not need. I decided which findings to accept, and kept some edge cases as open questions rather than adding them to the design. The reports are in [docs/reviews](docs/reviews/).
 
-The round found no blockers and twelve issues. I resolved all of them.
+| Round | Reports | Result | What I changed |
+| --- | --- | --- | --- |
+| 1 | [2026-12-19-round-1](docs/reviews/2026-12-19-round-1/) | No blockers, 12 major | Resolved all twelve, listed below. |
+| 2 | [2026-12-19-round-2](docs/reviews/2026-12-19-round-2/) | No blockers, 8 major, 2 editorial | Redrew the figures in C4 and reduced the containers to the parts that deploy separately. Its replay finding is fixed in round 4. |
+| 3 | [2026-12-19-round-3](docs/reviews/2026-12-19-round-3/) | No blockers, 8 major, 3 minor | Drew the playback path and Console updates through the core, isolated each delivery connector, and aligned the rural coverage target and retention rule. |
+| 4 | [2026-12-19-round-4](docs/reviews/2026-12-19-round-4/) | No blockers, 7 major, 3 minor | Corrected the replay claim, so a new detector runs in shadow mode. Compacted Figures 2 and 3 and fixed edge wording and cross-agency visibility. |
+
+Round 1 findings and my changes.
 
 | Finding | My change |
 | --- | --- |
@@ -45,4 +52,3 @@ The round found no blockers and twelve issues. I resolved all of them.
 | Part 3 listed failures without a priority | The table is ranked by dispatch impact, with the five headline failures first. |
 | Part 4 never showed what a grant names | One grant example, with tenants, resource, permissions and expiry. |
 | Small wording problems in the design | Fixed a repeated phrase, "verified alert", the FIPS glossary entry, a past-tense claim and "agency ID" vs "tenant ID". |
-| The review history counts did not add up | This section now covers this round only. |

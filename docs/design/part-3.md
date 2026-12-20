@@ -31,7 +31,7 @@ I would set metrics in three layers, because each has a different audience. Serv
 
 | Measure | Proposed decision |
 | --- | --- |
-| Coverage | Fresh analysis at the agreed cadence and age for **99%** of each camera's scheduled minutes. Include source and network outages. Report longest gaps by road. |
+| Coverage | Fresh analysis at the agreed cadence and age for **99%** of each camera's scheduled minutes, or the rural target agreed before launch. Include source and network outages. Report longest gaps by road. |
 | Usable evidence | For **95%** of verified live-lane stops on eligible streams, detect within **5 seconds** and display location and playable video within **10 seconds** of onset. Misses and absent playback fail. |
 | Lead time | Earliest independent 911 or passing-unit report minus usable evidence time. Aim to win a majority of reported cases. Misses count as losses. |
 | No prior report | Count warranted interventions before an independent report. Separate late reports from cases with none during follow-up. Measure extra operator minutes per staffed hour for unreported stops. |
@@ -92,7 +92,7 @@ Ranked by dispatch impact. The first five are the ones I would prioritize.
 
 I would use three mechanisms. An error budget decides when reliability outranks features. Releases are staged. A fixed share of capacity goes to reliability work, 20–30% at scale.
 
-Release to one group first. Coverage loss has two causes, and only one should gate releases. LENS-caused loss (ingest, inference, platform) draws down the error budget. At 99% a continuously scheduled camera has a [28-day error budget](https://sre.google/workbook/error-budget-policy/) of about **403 minutes**. Pause rollout on rapid consumption, and once it is exhausted limit that path to recovery and security fixes. Source-caused loss (camera, DOT network, cellular link) is reported and escalated to the owner, but freezing releases would not bring a DOT camera back. Rural cellular sites get their own, lower target. Unrelated features can ship. [Safety stops](system-design.md#12-rollout) take precedence.
+Release to one group first. Coverage loss has two causes, and only one should gate releases. LENS-caused loss (ingest, inference, platform) draws down the error budget. At 99% a continuously scheduled camera has a [28-day error budget](https://sre.google/workbook/error-budget-policy/) of about **403 minutes**. Pause rollout on rapid consumption, and once it is exhausted limit that path to recovery and security fixes. Source-caused loss (camera, DOT network, cellular link) is reported and escalated to the owner, but freezing releases would not bring a DOT camera back. Rural cellular sites get their own, lower target, agreed per feed class before launch. Unrelated features can ship. [Safety stops](system-design.md#12-rollout) take precedence.
 
 The platform decisions make the same trade. Managed services (EKS, MSK, RDS) keep the team on product work instead of running clusters. Edge processing goes only where links force it, because every edge site adds operations work. Capacity is one spare GPU worker in one region, not a second region, until a measured need appears.
 

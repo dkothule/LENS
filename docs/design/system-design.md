@@ -40,7 +40,7 @@ LENS Detect watches those feeds, detects hazards and shows a dispatcher the loca
 | Delivery | Send approved alerts to Slack and email, and to CAD where the installed release supports it. A failure in one destination never blocks another. |
 | Evidence | Attach a snapshot and short clip where the camera owner allows it, with retention, holds and revocation. |
 | Latency | Location and playable video within **10 s** of onset for 95% of verified stops on streaming cameras. |
-| Coverage | Fresh analysis for **99%** of each camera's scheduled minutes, with gaps shown by road. |
+| Coverage | Fresh analysis for **99%** of each camera's scheduled minutes, with gaps shown by road. Rural cellular feeds get their own target, agreed before launch. |
 | Security | CJIS-compliant hosting, identity federation with the agency, full audit of every review and action. |
 | Scale | 140 cameras for the first agency, growing to several agencies without redesign. |
 
@@ -61,7 +61,7 @@ LENS Detect watches those feeds, detects hazards and shows a dispatcher the loca
 | Cameras and streaming gateways | State DOT, city, third parties | Video and snapshots | Coverage loss is shown on the map and paged. Alerts on that camera show "Current conditions unknown." |
 | CAD | Agency and CAD vendor | Incident search, alert creation, status | LENS keeps working. Dispatchers act in CAD directly and record the outcome in LENS. |
 | Identity provider | Agency | Dispatcher sign-in | Agency fallback procedures. No local accounts. |
-| Agency network (fiber, cellular, microwave) | Agency and network provider | Moving video to LENS | Weak sites process at the edge and send only observations and clips. |
+| Agency network (fiber, cellular, microwave) | Agency and network provider | Moving video to LENS | Weak sites process at the edge and send only detections and clips. |
 | DOT sensor portal | State DOT | Corroborating speed data | Ignored. Alerts never wait on it. |
 | AWS GovCloud (EKS, MSK, RDS, S3) | LENS on AWS | Hosting | Multi-AZ. Dispatch falls back to normal 911 and radio. |
 | Slack and email | Agency | Notifications with links back to LENS | Retried per destination. The Console is unaffected. |
@@ -75,28 +75,28 @@ LENS sits between cameras the agency does not own and a CAD system it must not r
 ```mermaid
 flowchart LR
     subgraph TP["Third parties"]
-        CAM["<b>DOT and city cameras</b><br/>Streams and snapshots, mixed formats"]
-        SEN["<b>DOT sensor portal</b><br/>Loop and radar speed data"]
+        CAM["<b>DOT and city cameras</b><br/>[External system]<br/>Streams and snapshots, mixed formats"]
+        SEN["<b>DOT sensor portal</b><br/>[External system]<br/>Loop and radar speed data"]
     end
-    LENS["<b>LENS Detect</b><br/>Detects road hazards on camera feeds and turns them into reviewed alerts"]
+    LENS["<b>LENS Detect</b><br/>[Software system]<br/>Detects road hazards on camera feeds and turns them into reviewed alerts"]
     subgraph AG["Agency · CJIS zone"]
-        DSP["<b>Dispatchers</b><br/>Verify hazards and decide whether to dispatch"]
-        SUP["<b>Shift supervisor</b><br/>Watches coverage and the shared queue"]
-        CAD["<b>CAD</b><br/>Incidents, dispatch and closure"]
-        IDP["<b>Identity provider</b><br/>Sign-in, e.g. Entra ID or Okta"]
+        DSP["<b>Dispatchers</b><br/>[Person]<br/>Verify hazards and decide whether to dispatch"]
+        SUP["<b>Shift supervisor</b><br/>[Person]<br/>Watches coverage and the shared queue"]
+        CAD["<b>CAD</b><br/>[External system]<br/>Incidents, dispatch and closure"]
+        IDP["<b>Identity provider</b><br/>[External system]<br/>Sign-in, e.g. Entra ID or Okta"]
     end
-    SLK["<b>Slack and email</b><br/>Notices with links only"]
+    SLK["<b>Slack and email</b><br/>[External system]<br/>Notices with links only"]
     CAM -->|Video and snapshots| LENS
     SEN -.->|Corroborating speed data| LENS
     DSP -->|Reviews alerts and evidence| LENS
     SUP -->|Monitors coverage and handoff| LENS
     LENS -->|Signs users in| IDP
-    LENS <-->|Searches incidents, creates alerts, reads status| CAD
+    LENS <-->|Incident search, alerts, status| CAD
     LENS -->|Sends notices| SLK
     DSP -->|Dispatches units| CAD
     classDef person fill:#08427b,color:#fff,stroke:#052e56
     classDef system fill:#1168bd,color:#fff,stroke:#0b4884
-    classDef ext fill:#999999,color:#fff,stroke:#6b6b6b
+    classDef ext fill:#546270,color:#fff,stroke:#384653
     class DSP,SUP person
     class LENS system
     class CAM,SEN,CAD,IDP,SLK ext
@@ -104,47 +104,55 @@ flowchart LR
 
 Drawn in [C4](https://c4model.com/) notation. Dark blue is a person, blue is LENS, grey is an external system.
 
-LENS is an event-driven pipeline. Kafka is there for replay and stateless GPU workers, not throughput: every detection and alert revision can be replayed against a new model or rule, and track state stays in the tracker. gRPC is used where a caller needs an answer before it continues. Video never goes on a topic.
+LENS is an event-driven pipeline. Kafka is there for replay and stateless GPU workers, not throughput. Every detection and alert revision can be replayed against a new calibration, tracking or dwell rule, and track state stays in the tracker. A new detector needs images, so it runs in shadow mode on live feeds instead. gRPC is used where a caller needs an answer before it continues. Video never goes on a topic.
 
-**Figure 2 · Containers (C4 level 2).** What LENS deploys, and how a frame becomes one alert and reaches each destination.
+**Figure 2 · Containers (C4 level 2).** How a camera observation reaches the dispatcher, how the Console plays a clip and where approved notices go.
 
 ```mermaid
+---
+config:
+  flowchart:
+    padding: 8
+    rankSpacing: 26
+    nodeSpacing: 40
+---
 flowchart LR
-    CAM["<b>DOT and city cameras</b>"]
-    DSP["<b>Dispatchers</b>"]
-    subgraph LN["LENS Detect · AWS GovCloud, edge where links are weak"]
-        CW["<b>Camera workers</b><br/>[GPU service · OpenCV, TensorRT]<br/>Decode, detect, report frame age"]
-        TRK["<b>Hazard tracker</b><br/>[Service]<br/>Track state per camera, dwell rule"]
-        CORE["<b>Event and evidence core</b><br/>[Service]<br/>Alerts, policy, reviews, evidence, delivery"]
-        CON["<b>LENS Console</b><br/>[Web app]<br/>Shared review queue and handoff"]
-        KAF[("<b>Kafka</b><br/>[MSK]<br/>Three topics")]
-        DB[("<b>PostgreSQL</b><br/>[RDS]<br/>Alerts, reviews, outbox")]
-        S3[("<b>S3</b><br/>Clips under Object Lock,<br/>model revisions")]
+    CAM["<b>DOT and city<br/>cameras</b><br/>[External system]"]
+    DSP["<b>Dispatchers</b><br/>[Person]"]
+    subgraph LN["LENS Detect · GovCloud and edge"]
+        CW["<b>Camera workers</b><br/>[GPU service]"]
+        KAF[("<b>Kafka</b><br/>[MSK]")]
+        TRK["<b>Hazard tracker</b><br/>[Service]"]
+        CORE["<b>Event and<br/>evidence core</b><br/>[Service]<br/>API, relay,<br/>connectors"]
+        DB[("<b>PostgreSQL</b><br/>[RDS]")]
+        CON["<b>LENS Console</b><br/>[Web app]"]
+        S3[("<b>S3</b><br/>[Object storage]")]
     end
-    CAD["<b>CAD</b>"]
-    SLK["<b>Slack and email</b>"]
-    CAM -->|Video and snapshots| CW
-    CW <-->|Clips out, model revisions in| S3
+    CAD["<b>CAD</b><br/>[External system]"]
+    SLK["<b>Slack and email</b><br/>[External system]"]
+    CAM -->|Feeds| CW
     CW -->|lens.detections| KAF
     KAF -->|lens.detections| TRK
-    TRK -->|Observations · gRPC| CORE
-    CORE -->|Alert and outbox in one transaction| DB
-    DB -->|Outbox relay| KAF
-    KAF -->|lens.alerts| CON
-    KAF -->|lens.delivery| CORE
-    DSP -->|Reviews alerts| CON
-    CON -->|Review decisions| CORE
-    CORE <-->|Incident search, alert creation, status| CAD
-    CORE -->|Notices with links| SLK
+    TRK -->|Observation| CORE
+    CW -->|Clip ready| CORE
+    DB <-->|Read/write| CORE
+    CORE -->|Outbox<br/>relay| KAF
+    KAF -->|lens.alerts<br/>lens.delivery| CORE
+    CORE <-->|watchAlerts<br/>getEvidence<br/>Reviews| CON
+    CW <-->|Clips<br/>Models| S3
+    CON -->|Clip via<br/>short-lived link| S3
+    CON <-->|Review| DSP
+    CORE <-->|Search, create<br/>and status| CAD
+    CORE -->|Links only| SLK
     classDef person fill:#08427b,color:#fff,stroke:#052e56
-    classDef container fill:#438dd5,color:#fff,stroke:#2e6295
-    classDef ext fill:#999999,color:#fff,stroke:#6b6b6b
+    classDef container fill:#1168bd,color:#fff,stroke:#0b4884
+    classDef ext fill:#546270,color:#fff,stroke:#384653
     class DSP person
     class CW,TRK,CORE,CON,KAF,DB,S3 container
     class CAM,CAD,SLK ext
 ```
 
-Blue boxes are what LENS deploys, cylinders are managed AWS stores, and topic names are on the arrows. Only two parts deploy on their own, because they scale differently. Camera workers scale with cameras on GPUs, and the tracker holds track state per camera. Everything else is one core service. Video never goes on a topic.
+Blue boxes are what LENS deploys, cylinders are managed AWS stores, and topic names are on the arrows. Camera workers and the tracker deploy on their own because they scale differently. Camera workers scale with cameras on GPUs, and the tracker holds track state per camera. The core is one service hosting the API, outbox relay and delivery connectors. It commits each alert with its pending notices in PostgreSQL, relays them to Kafka and streams updates to the Console, which dispatchers open in a browser. For playback, the core checks the dispatcher's tenant and grants, then returns a short-lived link to the clip in S3. Video never goes on a topic.
 
 | Component | Responsibility |
 | --- | --- |
@@ -152,7 +160,7 @@ Blue boxes are what LENS deploys, cylinders are managed AWS stores, and topic na
 | Hazard tracker | Follow each camera's vehicles against calibrated lanes and decide when a stop is a hazard rather than congestion. |
 | Event and evidence core | Merge observations into one alert, apply agency policy, record reviews, and write the alert and its pending notices in one transaction. |
 | LENS Console | The dispatcher's queue. Verify video, confirm or reject, and see the agency's response across shifts. |
-| Delivery connectors | Modules in the core service. One consumer group per destination (CAD, Slack, email), each with its own retries. |
+| Delivery connectors | Modules in the core service. One consumer group per destination (CAD, Slack, email), each with its own retries, worker pool and timeout, so a CAD timeout cannot stall reviews or Slack. |
 
 Reports and evaluation run as jobs that read `lens.alerts`, outside the alert path.
 
@@ -170,7 +178,7 @@ The tracker, Console and connectors share one API, scoped to the caller's tenant
 
 | Topic | Key | Why it is a topic |
 | --- | --- | --- |
-| `lens.detections` | Tenant + camera | Replays every detection for a new model, calibration or dwell rule. Camera workers stay stateless, and the key sends each camera to one tracker in capture order. |
+| `lens.detections` | Tenant + camera | Replays every detection for a new calibration, tracking or dwell rule. Camera workers stay stateless, and the key sends each camera to one tracker in capture order. |
 | `lens.alerts` | Tenant + alert | Every revision of an alert, in order, for the Console, reports and replay. |
 | `lens.delivery` | Tenant + alert | Each destination reads at its own pace without another poller on the alerts table. A slow CAD connector cannot delay Slack. |
 
@@ -206,20 +214,27 @@ Each alert carries `tenant_id`, `event_id`, `revision`, `review_version`, `polic
 **Figure 3 · Alert lifecycle (supplementary state diagram).** When notices can go out, and what sends an alert back to review. `OPEN` means notices went out automatically.
 
 ```mermaid
+---
+config:
+  state:
+    nodeSpacing: 30
+    rankSpacing: 30
+    padding: 4
+---
 stateDiagram-v2
     direction LR
     [*] --> DETECTED
-    DETECTED --> OPEN : selective, tested
-    DETECTED --> PENDING_REVIEW : review_all or uncertain
+    DETECTED --> OPEN : Selective,<br/>tested
+    DETECTED --> PENDING_REVIEW : review_all or<br/>uncertain
     OPEN --> CONFIRMED
     OPEN --> REJECTED
-    OPEN --> PENDING_REVIEW : Material change
+    OPEN --> RESOLVED
     PENDING_REVIEW --> CONFIRMED
     PENDING_REVIEW --> REJECTED
-    CONFIRMED --> PENDING_REVIEW : Material change
-    REJECTED --> PENDING_REVIEW : Material change
     CONFIRMED --> RESOLVED
-    OPEN --> RESOLVED
+    OPEN --> PENDING_REVIEW : Material<br/>change
+    CONFIRMED --> PENDING_REVIEW : Material<br/>change
+    REJECTED --> PENDING_REVIEW : Material<br/>change
 ```
 
 The same stop seen in consecutive frames or overlapping cameras merges into one alert. A dismissed stop that hasn't changed never interrupts again, even after a reconnect or a new tracker ID. A different vehicle gets a new alert.
@@ -243,7 +258,7 @@ Each agency starts with the simplest mode its CAD supports.
 | CAD stays the system of record. | LENS creates CAD incidents or alerts by default. | A 911 call can arrive between a CAD search and a LENS write, creating two responses to one car. | The vendor proves duplicate protection. |
 | Human approval by default. | Automatic notices from the start. | Alert fatigue and false-alarm floods. Trust is earned per camera group with shadow data. | Shadow results meet the agreed limits. |
 | One shared queue per area, review separate from response. | Alerts owned by an operator and transferred at shift change. | Review found that "Confirmed" can be read as "help is coming," and that transfers add states without adding safety. | A center splits coverage by desk. |
-| Kafka as the backbone, three topics. gRPC where a caller needs an answer. | One application and a database, Kafka later. | Throughput isn't the reason, since PostgreSQL could carry the pilot. `lens.detections` and `lens.alerts` keep every detection and alert revision in order, so a new model or rule runs on the same replay before it goes live. GPU workers stay stateless, so they batch across cameras and fail over without losing track state. | MSK costs more than replay is worth at pilot scale. Then I start on the PostgreSQL outbox and move detections to Kafka when replay testing begins. |
+| Kafka as the backbone, three topics. gRPC where a caller needs an answer. | One application and a database, Kafka later. | Throughput isn't the reason, since PostgreSQL could carry the pilot. `lens.detections` and `lens.alerts` keep every detection and alert revision in order, so a new tracking or dwell rule runs on the same replay before it goes live. GPU workers stay stateless, so they batch across cameras and fail over without losing track state. | MSK costs more than replay is worth at pilot scale. Then I start on the PostgreSQL outbox and move detections to Kafka when replay testing begins. |
 | Slack and email carry links only. | Approve from Slack. | Two approval paths conflict, and footage would leave the controlled system. | A channel matches the Console's identity and audit. |
 | AWS GovCloud, edge only where links force it. | Edge everywhere. | About 248 Mb/s for 140 cameras is fine on fiber, not on cellular. The agency has minimal IT. | The state requires CJI on premises. |
 | Coverage measured at the last fresh frame. | Connection up or down. | A frozen or panned camera looks healthy to a socket. | Never. |

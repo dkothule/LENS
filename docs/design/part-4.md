@@ -63,7 +63,7 @@ Each directory entry carries identifiers agencies already use, so aliases can be
 | Level and service area | `city`, a boundary polygon | Navigation, reporting and coverage maps. |
 | Default policies | Retention period, evidence rules | Inherited defaults (see below). |
 
-Hierarchy is useful for defaults, not access. State records law applies to every tenant in the state, so the directory supplies a default retention period that a county or city can tighten but not loosen. Access still comes only from explicit grants between tenants.
+Hierarchy is useful for defaults, not access. Where state records law sets a minimum retention period, the directory supplies it as a default that a county or city can extend but not shorten. Access still comes only from explicit grants between tenants.
 
 ## 2. How would you approach extending your proposed schema beyond the initial requirements?
 
@@ -80,7 +80,7 @@ I would extend through data, not format. Each change below adds a tenant, source
 | New feed or hazard | A radar or lidar registers as a new source type. A new hazard is a new event type in its domain. Distinct hazards can share a track while keeping separate event IDs and deadlines. |
 | Rename, merger or split | Update aliases on rename. Preserve historical IDs and approve transfers and new grants explicitly. |
 | Naming format change | Resolve both formats to one identity. Write one canonical form and track use of old names before retiring them. |
-| Two agencies watch the same camera | Each creates its own event, so each keeps its own queue and review. Both events reference the same source, so each queue can show "also seen by Pine County" without sharing ownership. |
+| Two agencies watch the same camera | Each creates its own event, so each keeps its own queue and review. Both events reference the same source, so each queue can show "also seen by Pine County" where a grant allows it, without sharing ownership. |
 | Manufacturing or construction | A plant or contractor registers as a tenant, such as `org/acme/plants/fresno` or `org/buildco/sites/bayview`. Zones, sources and events use the same canonical format, storage layout and isolation. Events carry `domain: manufacturing` or `domain: construction`. |
 | Federal or non-government partners (tow, utilities, transit) | Grant-only principals with scoped, expiring access to specific alerts. They own no records, so they need no tenant. |
 | Expansion to another state or data residency rules | Region is a placement attribute stored in the registry, not part of the name. Moving data does not rename it. |
