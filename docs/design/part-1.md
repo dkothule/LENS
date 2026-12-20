@@ -2,7 +2,7 @@
 
 © 2026 Deepak Kothule · [www.kothule.com](https://www.kothule.com)
 
-**My answer**
+**Summary**
 
 I would judge the architecture by one outcome: the same dispatch team covers more roads and sends help sooner, even when nobody calls 911.
 

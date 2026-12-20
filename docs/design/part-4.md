@@ -2,7 +2,7 @@
 
 © 2026 Deepak Kothule · [www.kothule.com](https://www.kothule.com)
 
-**My answer**
+**Summary**
 
 - **Schema.** Every resource gets a permanent, opaque name owned by one tenant, `lens/<env>/v1/tenants/<tenant_id>/<kind>/<id>`. State, county and city live in a directory of readable aliases instead, because real jurisdictions don't nest cleanly and a hierarchy would imply access. Nothing in the name is specific to traffic or government, so the platform can take on manufacturing or construction without a new format.
 - **Extending it** means adding data, not changing the format. New agencies, sensors, domains and partners all fit the same name.

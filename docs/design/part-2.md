@@ -2,7 +2,7 @@
 
 © 2026 Deepak Kothule · [www.kothule.com](https://www.kothule.com)
 
-**My answer**
+**Summary**
 
 LENS can detect conditions that come before crashes, such as a stalled car in a live lane or a wrong-way driver, but it cannot predict a crash. Leadership should hear that before go-live.
 

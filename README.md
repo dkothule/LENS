@@ -28,7 +28,7 @@ Dispatchers use the [LENS Console](docs/design/system-design.md#review-and-hando
 
 ## AI Disclosure
 
-**The design, the answers and the decisions in them are mine.** I used AI assistants to research the domain, brainstorm ideas, review and edit the writing.
+**The design, the four parts and the decisions in them are mine.** I used AI assistants to research the domain, brainstorm ideas, review and edit the writing.
 
 For review I ran the [Elephant-Goldfish Model (EGM)](https://egm.dev) by Google, a multi-agent plugin whose reviewers read the documents with no shared context. Each round ran seven reviewers through stages 5 to 8, covering zoom-out, comprehension, design, structure and style, then a scope check that cut suggestions a reader would not need. I decided which findings to accept, and kept some edge cases as open questions rather than adding them to the design. The reports are in [docs/reviews](docs/reviews/).
 
