@@ -45,7 +45,7 @@ The frameworks and standards I would lean on:
 
 | Framework | How I would use it |
 | --- | --- |
-| [C4 model](https://c4model.com/) | Context and container views ([design Figures 1–2](system-design.md#6-architecture)) to agree on boundaries with the team and the agency. |
+| [C4 model](https://c4model.com/) | Context and container views ([design Figures 1-2](system-design.md#6-architecture)) to agree on boundaries with the team and the agency. |
 | Architecture decision records | One page per decision, with the alternative rejected, so the next engineer knows why. |
 | [Google SRE](https://sre.google/workbook/implementing-slos/) SLOs and error budgets | Decide when reliability work outranks features (Part 3). |
 | STRIDE threat modeling | Walk each trust boundary above for spoofing, tampering and disclosure. |

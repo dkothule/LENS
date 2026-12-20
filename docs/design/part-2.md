@@ -50,7 +50,7 @@ R is a requirement, A is an architecture decision and K is a risk.
 | Records and each party to the sharing agreement | Which data is restricted? Who authorizes use, holds and deletion? Does the agreement allow AI analysis and recording? | R, K | Approve access and retention for clips, buffers, copies and logs. |
 | Records system administrator and DOT | Can RMS reports verify outcomes? How reliable and how fast is the sensor portal? | R | Evaluation data and the corroborating sensor signal. |
 
-Before using real data, have security review the [FBI CJIS Security Policy, §§1.2–1.3](https://le.fbi.gov/file-repository/cjis_security_policy_v6-1_20260625.pdf#page=22) and local controls. The state is unspecified. Records staff must confirm applicable retention and sharing rules.
+Before using real data, have security review the [FBI CJIS Security Policy, §§1.2-1.3](https://le.fbi.gov/file-repository/cjis_security_policy_v6-1_20260625.pdf#page=22) and local controls. The state is unspecified. Records staff must confirm applicable retention and sharing rules.
 
 ## 2. Identify the one phase during deployment where you see highest risk? What example situations during integration and deployment would you pursue direct customer involvement, if any?
 

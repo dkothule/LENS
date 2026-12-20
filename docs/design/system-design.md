@@ -191,11 +191,11 @@ Every resource has a permanent, domain-neutral name scoped to its owning tenant,
 
 A car stops in a live lane. The times are deadlines from the first stationary frame.
 
-| By | What happens |
-| --- | --- |
-| 5 s | The camera worker detects the vehicle and publishes to Kafka. The tracker confirms it has stayed stopped past the three-second dwell rule, outside normal congestion. |
-| 7 s | The tracker sends the observation to the core over gRPC. The core opens or updates one alert and commits it. The first clip is packaged in parallel. |
-| 10 s | The alert appears in the Console with the lane and playable video. |
+| By | Stage | What happens |
+| --- | --- | --- |
+| 5 s | 1. Detect | The camera worker detects the vehicle and publishes to Kafka. The tracker confirms it has stayed stopped past the three-second dwell rule, outside normal congestion. |
+| 7 s | 2. Save | The tracker sends the observation to the core over gRPC. The core opens or updates one alert and commits it. The first clip is packaged in parallel. |
+| 10 s | 3. Show | The alert appears in the Console with the lane and playable video. |
 
 Most of the first five seconds is the dwell rule, not compute. Decoding and inference take milliseconds per frame on a GPU.
 
@@ -277,9 +277,15 @@ Each agency starts with the simplest mode its CAD supports.
 
 ## 10. Reliability, capacity and cost
 
-For 140 cameras (100 streams, 40 snapshot cameras), the pipeline needs about **248 Mb/s**, **1,500 decoded frames/s** and **240 inference inputs/s**. Four GPU workers carry the load and a fifth covers one failure. In the pilot, losing a zone is a paged coverage loss while capacity is replaced in the other zone. The full sizing, failure modes and error-budget policy are in [Part 3](part-3.md#how-would-i-size-the-deployment).
+For 140 cameras, assume 100 streams at 2 Mb/s and 15 frames/s sampled at 2 frames/s, plus 40 snapshot cameras at a worst case of one 150 kB snapshot/s. That requires **248 Mb/s** before overhead, **1,500** decoded video frames/s and **240** inference inputs/s.
 
-The failures that matter most are a frozen feed, a panned or zoomed camera, a false-alarm flood, a lost CAD reply and an unanswered urgent alert. Each has a defined response, and a faulty camera goes back to shadow mode with one switch while healthy feeds stay live.
+Each GPU worker handles about 100 inference inputs/s, run at no more than 70% so spikes don't add delay. Four workers carry the load and a fifth covers one failure. If an AWS zone fails during the pilot, its cameras show as lost coverage and on-call is paged while replacement workers start in the other zone. Test reconnects and peak alerts together. Compare GPU instance types on latency and cost per covered camera-hour at the same recovery target. Keep restricted or bandwidth-heavy feeds on site.
+
+**Decode.** Decoding is often heavier than inference. 100 streams at 15 frames/s is 1,500 decoded frames/s to get 240 inference inputs/s. I would use the GPU's hardware video decoder (NVDEC), ask cameras for a second, lower-rate stream at 2 frames/s, or one with only full keyframes, where they support it, and size decoder capacity per GPU alongside inference.
+
+**Snapshots.** Many DOT still cameras refresh every 30 seconds to 2 minutes, not every second. They cannot meet a 5-second detection target. I would tier cameras into streaming and snapshot groups with separate targets, and recompute bandwidth at the real cadence.
+
+The failures that matter most are a frozen feed, a panned or zoomed camera, a false-alarm flood, a lost CAD reply and an unanswered urgent alert. Each has a defined response, and a faulty camera goes back to shadow mode with one switch while healthy feeds stay live. Failure modes and the error-budget policy are in [Part 3](part-3.md).
 
 Cost is tracked per covered camera-hour. Under load, reporting and evaluation pause before live coverage does.
 
@@ -293,8 +299,8 @@ Cost is tracked per covered camera-hour. Under load, reporting and evaluation pa
 
 | Stage | Focus | Exit test |
 | --- | --- | --- |
-| Now · 1–2 agencies | Confirm and harden camera workers, tracker, core, connectors and Console on EKS with MSK, PostgreSQL and S3. | One camera group meets the live criteria with existing staff. |
-| Next · 3–10 agencies | Ingest and CAD adapters where they differ. Automated calibration and evaluation. | Operations onboards cameras without an ML engineer. |
+| Now · 1-2 agencies | Confirm and harden camera workers, tracker, core, connectors and Console on EKS with MSK, PostgreSQL and S3. | One camera group meets the live criteria with existing staff. |
+| Next · 3-10 agencies | Ingest and CAD adapters where they differ. Automated calibration and evaluation. | Operations onboards cameras without an ML engineer. |
 | Later | Rust for the frame loop if profiling shows it dominates. A LangGraph report assistant if an agency approves it. | Each change improves latency, cost or workload on the same replay. |
 
 Each agency goes live in four steps: shadow mode on live feeds, an isolated rehearsal, one live camera group signed off by the shift supervisor and the LENS release owner, then expansion. Go-live criteria are in [Part 2](part-2.md#3-how-would-you-define-ready-to-go-live-for-this-agency). Either lead can pause a faulty camera or destination at any time.
