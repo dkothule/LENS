@@ -4,10 +4,9 @@
 
 **My answer**
 
-- Every resource gets a permanent, opaque name scoped to its owning tenant, `lens/<env>/v1/tenants/<tenant_id>/<kind>/<id>`. Nothing in it is specific to traffic or government, so another domain can join without a new format.
-- Government level (state, county, city) lives in a directory of readable aliases. It carries ORI and FIPS codes and default policies, but it never grants access. Access comes only from explicit, expiring grants between agencies.
-- I chose this over a hierarchical path because cities span counties, agencies merge and split, a regional dispatch center belongs to no single level, and a hierarchy invites the state to read city evidence by default.
-- The same tenant ID projects into storage prefixes, database row-level security, IAM conditions and telemetry labels, so the naming and the isolation stay one design.
+- **Schema.** Every resource gets a permanent, opaque name owned by one tenant, `lens/<env>/v1/tenants/<tenant_id>/<kind>/<id>`. State, county and city live in a directory of readable aliases instead, because real jurisdictions don't nest cleanly and a hierarchy would imply access. Nothing in the name is specific to traffic or government, so the platform can take on manufacturing or construction without a new format.
+- **Extending it** means adding data, not changing the format. New agencies, sensors, domains and partners all fit the same name.
+- **Beyond naming,** the same tenant ID isolates storage, database rows, access policy and telemetry, and agencies share only through explicit, expiring grants.
 
 **Assumptions.** Each agency owns a tenant. An agreement authorizes specific regional operators, queues and evidence. Test and production are isolated. Agency names, IDs and permissions below are illustrative.
 
@@ -33,11 +32,13 @@ lens/<environment>/v1/tenants/<tenant_id>/<kind>/<resource_id>
 | --- | --- | --- | --- |
 | State DOT | `gov/us/xy/state/dot` | 17 | `lens/prod/v1/tenants/t104/sources/s8f3k` |
 | Pine County Sheriff | `gov/us/xy/county/pine/sheriff` | 17 | `lens/prod/v1/tenants/t205/sources/s2m9q` |
-| City of Lakeview Police | `gov/us/xy/city/lakeview/police` | None | `lens/prod/v1/tenants/t306/events/e42` |
+| City of Lakeview Police | `gov/us/xy/city/lakeview/police` | None (uses the state camera) | `lens/prod/v1/tenants/t306/events/e42` |
+
+The city owns no camera in this example. Its resource is the alert `e42` it raises from the state camera.
 
 External camera IDs use the same `(tenant_id, source_instance, kind, external_id)` mapping as CAD records.
 
-The registry assigns immutable IDs and unique aliases per environment. A city can span counties. Government level and service area belong in the directory and confer no access.
+The registry assigns immutable IDs and unique aliases in each environment.
 
 | Segment | Rule |
 | --- | --- |
@@ -50,7 +51,7 @@ Nothing in the canonical name is specific to traffic or government. The sector l
 
 Enforce uniqueness in the database. Require `[a-z0-9]+` for variable segments. Reject encoded separators, empty values and wildcards. Exclude personal details, license plates and vendor keys.
 
-Use full names for API references, evidence, reviews and retries. Scope action IDs to the event so retries return the prior result.
+APIs, evidence, reviews and retries always use the full name, never a bare ID. Action IDs, such as an approval, are scoped to their event, so a retried action returns the earlier result instead of acting twice.
 
 ### Directory attributes
 
@@ -58,8 +59,8 @@ Each directory entry carries identifiers agencies already use, so aliases can be
 
 | Attribute | Example | Purpose |
 | --- | --- | --- |
-| ORI (NCIC Originating Agency Identifier) | Assigned to each law-enforcement agency | Matches CJIS records and CAD configuration. A DOT usually has none. |
-| FIPS codes | State, county and place codes | Places a jurisdiction on the map and links it to road and census data. |
+| ORI (Originating Agency Identifier) | A 9-character code the FBI assigns to each law-enforcement agency for its national crime records | Matches CJIS records and CAD configuration. A DOT usually has none. |
+| FIPS (Federal Information Processing Standards) codes | Numeric state, county and city codes, maintained by the Census Bureau | Places a jurisdiction on the map and links it to road and census data. |
 | Level and service area | `city`, a boundary polygon | Navigation, reporting and coverage maps. |
 | Default policies | Retention period, evidence rules | Inherited defaults (see below). |
 
@@ -85,15 +86,15 @@ I would extend through data, not format. Each change below adds a tenant, source
 | Federal or non-government partners (tow, utilities, transit) | Grant-only principals with scoped, expiring access to specific alerts. They own no records, so they need no tenant. |
 | Expansion to another state or data residency rules | Region is a placement attribute stored in the registry, not part of the name. Moving data does not rename it. |
 
-Start with registry tables in the [event core](system-design.md#6-architecture).
+The registry starts as tables in the [event core](system-design.md#6-architecture), not as a separate service.
 
 ## 3. Identify any additional considerations or opportunities you believe are relevant to your proposed schema.
 
-Three considerations shape the schema beyond naming: isolation, sharing and CAD records.
+Three considerations go beyond naming: isolation, sharing and CAD records. Opportunities follow.
 
-### One ID, every layer
+### Isolation: one ID in every layer
 
-The tenant ID in the name is the same key that isolates data everywhere else, so naming and isolation stay one design.
+The tenant ID in the name is the same key that isolates data everywhere else, so naming and isolation stay one design. People belong to one tenant and reach another agency's resources only through that agency's grant to their tenant.
 
 | Layer | How the tenant ID is used |
 | --- | --- |
@@ -103,19 +104,25 @@ The tenant ID in the name is the same key that isolates data everywhere else, so
 | Kafka | The tenant is part of every message key, so consumers can filter by tenant |
 | Telemetry | Tenant and opaque camera ID labels on metrics and logs. Never event IDs, CAD numbers, caller details or footage |
 
-### How does sharing work?
+### Sharing: how a city uses a state camera
 
-1. **Camera.** The DOT permits city analysis and live viewing until expiry. Identify authorized signers for both parties. Recording, export and training each require approval. The grant names both tenants, the resources and the permissions. For example, grantor `t104` gives grantee `t306` `analyze` and `view_live` on `lens/prod/v1/tenants/t104/sources/s8f3k` until 2027-06-30. Grants name resources explicitly, never by wildcard.
-2. **Monitoring.** The city's queue and [review policy](system-design.md#review-and-handoff) apply within the DOT grant. Keep `e42` and the full DOT source name through corrections. Flag jurisdiction questions for staff.
-3. **Review.** B resumes A's alert in the [LENS Console](system-design.md#review-and-handoff). A Slack or email link grants no access. The API checks role and source grant on each read and action. Audit actor, agency, time and decision.
-4. **Evidence.** An approved city clip can use `lens/prod/v1/tenants/t306/evidence/e7`. Record custody, expiry and hold authority. A hold suspends deletion without extending access. Offline use requires a bounded lease and an approved [deletion policy](system-design.md#9-security-and-compliance).
+1. **Grant the camera.** Authorized signers at both agencies agree a grant that names both tenants, the exact resources, the permissions and an expiry. For example, the DOT (`t104`) gives the city (`t306`) `analyze` and `view_live` on `lens/prod/v1/tenants/t104/sources/s8f3k` until 2027-06-30. Grants name resources explicitly, never by wildcard. Recording, export and training each need their own approval.
+2. **Monitor.** Alerts from that camera land in the city's queue under the city's [review policy](system-design.md#review-and-handoff), within what the DOT grant allows. The city's event `e42` keeps the DOT camera's full name as its source, even after corrections, so the record always shows whose camera saw it. If a stop may belong to another jurisdiction, staff are flagged rather than LENS reassigning it.
+3. **Review.** If the shift changes mid-review, the incoming dispatcher picks the alert up in the [LENS Console](system-design.md#review-and-handoff). A link forwarded by Slack or email grants no access on its own. The API checks the user's role and the city's grant on every read and action, and the audit log records who acted, for which agency, when, and what they decided.
+4. **Keep evidence.** An approved clip the city keeps becomes the city's own record, `lens/prod/v1/tenants/t306/evidence/e7`, with its chain of custody, expiry and who may place a legal hold. A hold stops deletion but does not extend anyone's access. Taking a copy offline requires a time-limited lease and an approved [deletion policy](system-design.md#9-security-and-compliance).
 
-Test repeated IDs across tenants, a forwarded link and a late callback after closure. Verify rehearsal notices stay in test. Check offline revocation and expiry during a hold.
+**What to test:** the same camera number at two agencies, a forwarded link opened by someone without a grant, a CAD callback that arrives after the alert closed, rehearsal notices that must never leave `test`, and a grant that expires or is revoked while evidence is offline or on hold.
 
-### How do CAD updates reach the right incident?
+### CAD records: how updates reach the right incident
 
 Within each environment, map external records by `(tenant_id, source_instance, kind, external_id)`. City incident 42 and county incident 42 are distinct even on a shared CAD installation.
 
-An incident callback ([`incidentStatus`](system-design.md#6-architecture)) has no operator session. Resolve the tenant and instance from verified credentials or vendor fields. Reject ambiguous scope and ignore duplicates. For missing, conflicting or out-of-order sequences, discard the incoming status and read CAD. If unavailable, mark the last verified status stale.
+When CAD calls back with a status change ([`incidentStatus`](system-design.md#6-architecture)), no dispatcher is signed in, so LENS can't take the agency from a user session. It works out the tenant and CAD instance from the caller's verified credentials or the vendor's own fields, and rejects the callback if that is ambiguous. Duplicates are ignored. If a callback's sequence number is missing, conflicts or arrives out of order, LENS discards it and reads the current status from CAD instead. If CAD can't be reached, the last verified status is shown as stale.
 
-**Opportunities.** The directory also enables a regional coverage map, a shared catalog of cameras agencies can request access to, warnings when a sharing agreement is about to expire, and cross-agency reporting on aggregated, de-identified data only.
+### Opportunities
+
+The directory makes several things cheap to add later:
+- a regional coverage map across agencies;
+- a shared catalog of cameras that agencies can request access to;
+- warnings before a sharing agreement expires;
+- cross-agency reporting, on aggregated, de-identified data only.

@@ -270,8 +270,8 @@ Each agency starts with the simplest mode its CAD supports.
 ## 9. Security and compliance
 
 - **CJIS.** Host on AWS GovCloud under the state's CJIS Security Addendum. MFA, FIPS 140-validated encryption, screened staff with access, and audit logs for every read and action.
-- **Identity.** Dispatchers sign in through the agency's identity provider. Every API call checks the caller's agency, role and grants.
-- **Isolation.** The tenant ID scopes storage, database rows, Kafka keys, logs and notifications ([Part 4](part-4.md#how-does-sharing-work)).
+- **Identity.** Dispatchers sign in through the agency's identity provider, and LENS stores no passwords. The registry keeps each user under one home tenant, keyed by the provider's issuer and subject, with roles mapped from the agency's groups. Users are never shared across tenants. Provisioning by SCIM (System for Cross-domain Identity Management) removes access as soon as the agency disables someone. Every API call checks the caller's agency, role and grants.
+- **Isolation.** The tenant ID scopes storage, database rows, Kafka keys, logs and notifications ([Part 4](part-4.md#sharing-how-a-city-uses-a-state-camera)).
 - **Evidence.** Stored only where the camera owner permits, with retention, legal holds and revocation honored, including in backups.
 - **Exposure.** Slack and email carry protected links, never footage. Metric and log labels carry the tenant and an opaque camera ID, never event IDs, CAD numbers, caller details or footage.
 
@@ -286,6 +286,8 @@ Each GPU worker handles about 100 inference inputs/s, run at no more than 70% so
 **Snapshots.** Many DOT still cameras refresh every 30 seconds to 2 minutes, not every second. They cannot meet a 5-second detection target. I would tier cameras into streaming and snapshot groups with separate targets, and recompute bandwidth at the real cadence.
 
 The failures that matter most are a frozen feed, a panned or zoomed camera, a false-alarm flood, a lost CAD reply and an unanswered urgent alert. Each has a defined response, and a faulty camera goes back to shadow mode with one switch while healthy feeds stay live. Failure modes and the error-budget policy are in [Part 3](part-3.md).
+
+**Disaster recovery (DR).** Multi-AZ covers a zone failure. For a region failure, database snapshots and permitted evidence are copied to a second GovCloud region, and LENS is restored there. The agency agrees the recovery time objective (RTO) and recovery point objective (RPO). Detections in flight are lost, which is acceptable because LENS is advisory and dispatch falls back to 911 and radio.
 
 Cost is tracked per covered camera-hour. Under load, reporting and evaluation pause before live coverage does.
 
@@ -303,7 +305,7 @@ Cost is tracked per covered camera-hour. Under load, reporting and evaluation pa
 | Next · 3-10 agencies | Ingest and CAD adapters where they differ. Automated calibration and evaluation. | Operations onboards cameras without an ML engineer. |
 | Later | Rust for the frame loop if profiling shows it dominates. A LangGraph report assistant if an agency approves it. | Each change improves latency, cost or workload on the same replay. |
 
-Each agency goes live in four steps: shadow mode on live feeds, an isolated rehearsal, one live camera group signed off by the shift supervisor and the LENS release owner, then expansion. Go-live criteria are in [Part 2](part-2.md#3-how-would-you-define-ready-to-go-live-for-this-agency). Either lead can pause a faulty camera or destination at any time.
+Each agency goes live in four steps: shadow mode on live feeds, an isolated rehearsal, one live camera group signed off by the dispatch supervisor and the LENS release owner, then expansion. Go-live criteria are in [Part 2](part-2.md#3-how-would-you-define-ready-to-go-live-for-this-agency). Either lead can pause a faulty camera or destination at any time.
 
 ## 13. Risks
 
@@ -335,7 +337,9 @@ Each agency goes live in four steps: shadow mode on live feeds, an isolated rehe
 | Confidence | How sure LENS is that a hazard is real, calibrated per camera |
 | DOT | Department of Transportation, which owns most highway cameras and sensors |
 | Dwell rule | How long a vehicle must stay stopped before it counts as a hazard |
+| FIPS | Federal Information Processing Standards. FIPS codes identify states, counties and cities. FIPS 140 validates encryption |
 | Identity provider | The system that signs people in for an organization, such as Microsoft Entra ID or Okta |
+| ORI | Originating Agency Identifier, the code the FBI assigns to each law-enforcement agency |
 | Outbox | A table written in the same transaction as the alert, then published to Kafka |
 | Priority | How urgent a hazard is, set by agency policy, with a review deadline per level |
 | PTZ | Pan, tilt, zoom, a camera an operator can move |
